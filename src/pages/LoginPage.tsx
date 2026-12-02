@@ -12,8 +12,10 @@ export function LoginPage() {
   const [roleTab, setRoleTab] = useState<'STUDENT' | 'STAFF'>('STUDENT');
 
   // Login fields
-  const [identifier, setIdentifier] = useState('cb.en.u4cse23001@cb.students.amrita.edu');
-  const [password, setPassword] = useState('student123');
+  const [identifier, setIdentifier] = useState(
+    campusService.isLiveBackend ? '' : 'cb.en.u4cse23001@cb.students.amrita.edu'
+  );
+  const [password, setPassword] = useState(campusService.isLiveBackend ? '' : 'student123');
   const [showPass, setShowPass] = useState(false);
 
   // Signup fields (Student: Email + Roll No + Password; Staff: Email + Password + Staff ID/Role)
@@ -30,6 +32,11 @@ export function LoginPage() {
 
   const handleRoleTabSwitch = (next: 'STUDENT' | 'STAFF') => {
     setRoleTab(next);
+    if (campusService.isLiveBackend) {
+      setIdentifier('');
+      setPassword('');
+      return;
+    }
     if (next === 'STUDENT') {
       setIdentifier('cb.en.u4cse23001@cb.students.amrita.edu');
       setPassword('student123');
@@ -114,35 +121,45 @@ export function LoginPage() {
           </p>
         </div>
 
-        {/* Minimal Demo Credential Launcher */}
-        <div className="relative z-10 mt-8 bg-slate-950/35 border border-white/15 backdrop-blur-md rounded-2xl p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-highlight flex items-center gap-1.5">
+        {/* Demo Credential Launcher (hidden in live Supabase production) */}
+        {!campusService.isLiveBackend ? (
+          <div className="relative z-10 mt-8 bg-slate-950/35 border border-white/15 backdrop-blur-md rounded-2xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-highlight flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                Demo Accounts (Click to Fill)
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              {[
+                { label: 'Admin (Main)', mode: 'STAFF' as const, id: 'admin@amrita.edu', pass: 'admin123' },
+                { label: 'Coordinator (CSE)', mode: 'STAFF' as const, id: 'senthil@amrita.edu', pass: 'coord123' },
+                { label: 'Faculty (Advisor + Lab)', mode: 'STAFF' as const, id: 'gandhiraj@amrita.edu', pass: 'staff123' },
+                { label: 'Faculty (Club + FabLab)', mode: 'STAFF' as const, id: 'anand@amrita.edu', pass: 'staff123' },
+                { label: 'Lab Staff', mode: 'STAFF' as const, id: 'ramesh@amrita.edu', pass: 'staff123' },
+                { label: 'Student (CSE-S5-A)', mode: 'STUDENT' as const, id: 'cb.en.u4cse23001@cb.students.amrita.edu', pass: 'student123' },
+              ].map((demo) => (
+                <button
+                  key={demo.id}
+                  type="button"
+                  onClick={() => quickFillDemo(demo.mode, demo.id, demo.pass)}
+                  className="text-left px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 transition"
+                >
+                  <p className="font-bold text-white">{demo.label}</p>
+                  <p className="font-mono text-[10px] text-rose-200 truncate">{demo.id}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="relative z-10 mt-8 bg-white/10 border border-white/15 backdrop-blur-md rounded-2xl p-4 text-xs text-rose-100">
+            <span className="font-extrabold uppercase tracking-wider text-amber-highlight flex items-center gap-1.5 mb-1">
               <Sparkles className="w-3.5 h-3.5" />
-              {campusService.isLiveBackend ? 'Live Supabase Auth Connected' : 'Demo Accounts (Click to Fill)'}
+              Live Supabase Auth Connected
             </span>
+            Sign in with your university email or roll number, or create a new student/staff account.
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-            {[
-              { label: 'Admin (Main)', mode: 'STAFF' as const, id: 'admin@amrita.edu', pass: 'admin123' },
-              { label: 'Coordinator (CSE)', mode: 'STAFF' as const, id: 'senthil@amrita.edu', pass: 'coord123' },
-              { label: 'Faculty (Advisor + Lab)', mode: 'STAFF' as const, id: 'gandhiraj@amrita.edu', pass: 'staff123' },
-              { label: 'Faculty (Club + FabLab)', mode: 'STAFF' as const, id: 'anand@amrita.edu', pass: 'staff123' },
-              { label: 'Lab Staff', mode: 'STAFF' as const, id: 'ramesh@amrita.edu', pass: 'staff123' },
-              { label: 'Student (CSE-S5-A)', mode: 'STUDENT' as const, id: 'cb.en.u4cse23001@cb.students.amrita.edu', pass: 'student123' },
-            ].map((demo) => (
-              <button
-                key={demo.id}
-                type="button"
-                onClick={() => quickFillDemo(demo.mode, demo.id, demo.pass)}
-                className="text-left px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 transition"
-              >
-                <p className="font-bold text-white">{demo.label}</p>
-                <p className="font-mono text-[10px] text-rose-200 truncate">{demo.id}</p>
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Right Auth Card */}

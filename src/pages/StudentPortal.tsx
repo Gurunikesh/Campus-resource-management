@@ -515,7 +515,7 @@ export function StudentPortal() {
                       <a
                         href={s.application_link}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="p-2 rounded-xl border border-slate-200 hover:border-maroon-primary text-slate-600"
                         title="Open Official Portal"
                       >
