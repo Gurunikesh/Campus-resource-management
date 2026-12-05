@@ -193,6 +193,8 @@ export const campusService = {
     department: string;
     roll_number?: string;
     section_id?: string;
+    batch?: string;
+    sem?: number;
     staff_id?: string;
     staff_role?: 'FACULTY' | 'LAB_STAFF';
     designation?: string;
@@ -231,8 +233,8 @@ export const campusService = {
         section_id: params.mode === 'STUDENT' ? params.section_id || store.sections[0]?.id || 'CSE-S5-A' : null,
         staff_id: params.mode === 'STAFF' ? params.staff_id?.trim() || `STF${Math.floor(100 + Math.random() * 900)}` : null,
         designation: params.mode === 'STAFF' ? params.designation?.trim() || 'Faculty' : null,
-        batch: '2024',
-        sem: 5,
+        batch: params.batch || '2024-2028',
+        sem: params.sem ?? 5,
         is_advisor: false,
         advisory_section: null,
         is_incharge: false,
@@ -259,6 +261,8 @@ export const campusService = {
           department: params.department || 'CSE',
           roll_number: params.roll_number?.trim().toUpperCase() || null,
           section_id: params.section_id || null,
+          batch: params.batch || '2024-2028',
+          sem: params.sem ?? 5,
           staff_id: params.staff_id?.trim() || null,
           designation: params.designation?.trim() || null,
         },
@@ -361,13 +365,15 @@ export const campusService = {
       supabase.from('admin_settings').select('*').eq('key', 'system_preferences').maybeSingle(),
     ]);
 
-    const defaults = createInitialCampusState().settings;
+    const defaults = createInitialCampusState();
+    const depts = (deptsRes.data as Department[]) || [];
+    const secs = (sectionsRes.data as Section[]) || [];
     return {
       profiles: (profilesRes.data as Profile[]) || [],
-      departments: (deptsRes.data as Department[]) || [],
+      departments: depts.length > 0 ? depts : defaults.departments,
       blocks: (blocksRes.data as CampusBlock[]) || [],
       classrooms: (roomsRes.data as Classroom[]) || [],
-      sections: (sectionsRes.data as Section[]) || [],
+      sections: secs.length > 0 ? secs : defaults.sections,
       labs: (labsRes.data as Lab[]) || [],
       equipment: (eqRes.data as Equipment[]) || [],
       equipmentBookings: (bookingsRes.data as EquipmentBooking[]) || [],
@@ -382,7 +388,7 @@ export const campusService = {
       incubationSchemes: (schemesRes.data as IncubationScheme[]) || [],
       incubationInterests: (interestsRes.data || []) as CampusState['incubationInterests'],
       incubationPermissions: (permsRes.data as IncubationPermission[]) || [],
-      settings: (settingsRes.data?.value as SystemSettings) || defaults,
+      settings: (settingsRes.data?.value as SystemSettings) || defaults.settings,
     };
   },
 

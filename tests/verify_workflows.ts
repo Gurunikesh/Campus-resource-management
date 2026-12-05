@@ -23,10 +23,19 @@ const storage: Record<string, string> = {};
 };
 
 import { campusService } from '../src/services/campusService';
+import { parseAmritaRollNumber } from '../src/lib/rollParser';
 import { queryAiSpaceAssistant, suggestNextFreeSlots } from '../src/services/timetableAi';
 
 async function run() {
   campusService.resetDemoStore();
+
+  // 0. Roll number parser test
+  const parsed = parseAmritaRollNumber('CB.EN.U4ECE24118');
+  assert.ok(parsed, 'Parses CB.EN.U4ECE24118');
+  assert.equal(parsed.department, 'ECE');
+  assert.equal(parsed.batchRange, '2024-2028');
+  assert.equal(parsed.yearLabel, '3rd Year');
+  assert.equal(parsed.sem, 5);
 
   // 1. Student Signup + Roll Number Login (Supabase Auth / Demo store)
   const signedUp = await campusService.signup({

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Eye, EyeOff, KeyRound, Sparkles, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { parseAmritaRollNumber } from '../lib/rollParser';
 import { campusService } from '../services/campusService';
 
 export function LoginPage() {
@@ -18,17 +19,35 @@ export function LoginPage() {
   const [password, setPassword] = useState(campusService.isLiveBackend ? '' : 'student123');
   const [showPass, setShowPass] = useState(false);
 
-  // Signup fields (Student: Email + Roll No + Password; Staff: Email + Password + Staff ID/Role)
+  // Signup fields (Student: Roll No -> auto-detects Dept/Batch/Year + Section A/B/C; Staff: Email + Password + Staff ID/Role)
   const [fullName, setFullName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [rollNumber, setRollNumber] = useState('');
   const [department, setDepartment] = useState('CSE');
-  const [sectionId, setSectionId] = useState('CSE-S5-A');
+  const [sectionLetter, setSectionLetter] = useState<'A' | 'B' | 'C'>('A');
+  const [batchRange, setBatchRange] = useState('2024-2028');
+  const [yearOfStudy, setYearOfStudy] = useState(3);
+  const [sem, setSem] = useState(5);
   const [staffId, setStaffId] = useState('');
   const [staffRole, setStaffRole] = useState<'FACULTY' | 'LAB_STAFF'>('FACULTY');
   const [designation, setDesignation] = useState('Assistant Professor');
   const [signupPassword, setSignupPassword] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const parsedRoll = useMemo(() => parseAmritaRollNumber(rollNumber), [rollNumber]);
+
+  const handleRollChange = (val: string) => {
+    setRollNumber(val);
+    const parsed = parseAmritaRollNumber(val);
+    if (parsed) {
+      setDepartment(parsed.department);
+      setBatchRange(parsed.batchRange);
+      setYearOfStudy(parsed.yearOfStudy);
+      setSem(parsed.sem);
+    }
+  };
+
+  const computedSectionId = `${department}-S${sem}-${sectionLetter}`;
 
   const handleRoleTabSwitch = (next: 'STUDENT' | 'STAFF') => {
     setRoleTab(next);
@@ -77,7 +96,9 @@ export function LoginPage() {
         password: signupPassword,
         department,
         roll_number: roleTab === 'STUDENT' ? rollNumber : undefined,
-        section_id: roleTab === 'STUDENT' ? sectionId : undefined,
+        section_id: roleTab === 'STUDENT' ? computedSectionId : undefined,
+        batch: roleTab === 'STUDENT' ? batchRange : undefined,
+        sem: roleTab === 'STUDENT' ? sem : undefined,
         staff_id: roleTab === 'STAFF' ? staffId : undefined,
         staff_role: roleTab === 'STAFF' ? staffRole : undefined,
         designation: roleTab === 'STAFF' ? designation : undefined,
@@ -90,8 +111,12 @@ export function LoginPage() {
     }
   };
 
-  const departments = campus?.departments ?? [];
-  const sections = campus?.sections ?? [];
+  const deptOptions = useMemo(() => {
+    const codes = new Set(['CSE', 'ECE', 'ME', 'EE', 'CE', 'AIE', 'CYS']);
+    (campus?.departments ?? []).forEach((d) => codes.add(d.code));
+    if (department) codes.add(department);
+    return Array.from(codes);
+  }, [campus?.departments, department]);
 
   return (
     <div className="min-h-screen w-full flex flex-col lg:flex-row bg-slate-50">
@@ -290,86 +315,146 @@ export function LoginPage() {
               </div>
 
               {roleTab === 'STUDENT' ? (
-                <div className="grid grid-cols-2 gap-3">
+                <>
                   <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Roll Number</label>
+                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                      Roll Number (auto-fills Dept, Batch & Year)
+                    </label>
                     <input
                       type="text"
                       value={rollNumber}
-                      onChange={(e) => setRollNumber(e.target.value)}
-                      placeholder="CB.EN.U4CSE24050"
+                      onChange={(e) => handleRollChange(e.target.value)}
+                      placeholder="e.g. CB.EN.U4ECE24118"
                       required
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono uppercase focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
                     />
+                    {parsedRoll && (
+                      <p className="mt-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1">
+                        Detected: {parsedRoll.department} • {parsedRoll.batchRange} ({parsedRoll.yearLabel}, Sem {parsedRoll.sem})
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Section</label>
-                    <select
-                      value={sectionId}
-                      onChange={(e) => setSectionId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
-                    >
-                      {sections.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.id}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Staff Account Type</label>
-                    <select
-                      value={staffRole}
-                      onChange={(e) => setStaffRole(e.target.value as 'FACULTY' | 'LAB_STAFF')}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
-                    >
-                      <option value="FACULTY">Faculty</option>
-                      <option value="LAB_STAFF">Lab / Club Staff</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Staff ID</label>
-                    <input
-                      type="text"
-                      value={staffId}
-                      onChange={(e) => setStaffId(e.target.value)}
-                      placeholder="FAC010"
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
-                    />
-                  </div>
-                </div>
-              )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Department</label>
-                  <select
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
-                  >
-                    {departments.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {roleTab === 'STAFF' && (
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Designation</label>
-                    <input
-                      type="text"
-                      value={designation}
-                      onChange={(e) => setDesignation(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
-                    />
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Department</label>
+                      <select
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      >
+                        {deptOptions.map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Year</label>
+                      <select
+                        value={yearOfStudy}
+                        onChange={(e) => {
+                          const yr = Number(e.target.value);
+                          setYearOfStudy(yr);
+                          setSem(yr * 2 - 1);
+                        }}
+                        className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      >
+                        <option value={1}>1st Year</option>
+                        <option value={2}>2nd Year</option>
+                        <option value={3}>3rd Year</option>
+                        <option value={4}>4th Year</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Section</label>
+                      <select
+                        value={sectionLetter}
+                        onChange={(e) => setSectionLetter(e.target.value as 'A' | 'B' | 'C')}
+                        className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      >
+                        <option value="A">Section A</option>
+                        <option value="B">Section B</option>
+                        <option value="C">Section C</option>
+                      </select>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Batch</label>
+                      <input
+                        type="text"
+                        value={batchRange}
+                        onChange={(e) => setBatchRange(e.target.value)}
+                        placeholder="2024-2028"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:bg-white outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Section ID</label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={computedSectionId}
+                        className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-700"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Staff Account Type</label>
+                      <select
+                        value={staffRole}
+                        onChange={(e) => setStaffRole(e.target.value as 'FACULTY' | 'LAB_STAFF')}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      >
+                        <option value="FACULTY">Faculty</option>
+                        <option value="LAB_STAFF">Lab / Club Staff</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Staff ID</label>
+                      <input
+                        type="text"
+                        value={staffId}
+                        onChange={(e) => setStaffId(e.target.value)}
+                        placeholder="FAC010"
+                        className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Department</label>
+                      <select
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      >
+                        {deptOptions.map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Designation</label>
+                      <input
+                        type="text"
+                        value={designation}
+                        onChange={(e) => setDesignation(e.target.value)}
+                        className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-maroon-primary outline-none"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Password (min 6 chars)</label>
